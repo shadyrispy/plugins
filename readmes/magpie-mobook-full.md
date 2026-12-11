@@ -123,11 +123,18 @@ The agent is always the default 「墨宝」 (13).
   spend ledger is not read. The nearest expiry comes from the grant records (each grant has its own
   expiry — daily 加油站 points about a day, gift/recharge batches longer — so this is not a calendar
   month). If the grant ledger exceeds the read cap (30,000 rows) the card says the numbers are
-  approximate.
-- **充值/礼包** — grant batches that still have something left are merged into one row: it shows the
-  account balance and the earliest upcoming expiry; the batch count is worked out by applying the
-  balance newest-grant first. When no grant has anything left, the row stays and says there is no
-  recharge/gift available.
+  approximate. The row is left out when the grants cannot account for the balance: a grant row that
+  is still valid but carries no `batchId`, or an unexpired grant total below the balance.
+- **充值/礼包** — grant batches that still have something left are merged into one row: it shows this
+  pool's remaining points (the sum of the per-batch estimates, i.e. the account balance minus the
+  gas-station daily-points part; daily check-in gifts do count toward this pool) and the earliest
+  upcoming expiry. The estimates apply the balance latest-expiry first, because the platform spends
+  the earliest-expiring batch first — checked against a real account's whole spend ledger
+  (2026-12-11 snapshot: 7,939 rows in 7,636 events, no exception, and the remainder it leaves per
+  batch adds up to the balance). The row says there is no recharge/gift available only when the pool
+  is empty, the grant ledger was read in full, and the pool's own grant total (daily points
+  excluded) either is zero or covers the balance; it is left out, never shown as a guessed 0, when a
+  valid grant row carries no `batchId` or the read was truncated.
 - **录音时长** — recording is free for 60 minutes per account, then 5 points per minute; the numbers
   come from the `录音时长消耗` rows in the ink-drop ledger.
 - **活跃地图** — consecutive active days and makeup-card count; while growth-plan tasks are unfinished
@@ -296,10 +303,12 @@ magpie plugin on mobook
 
 ### 模型
 
-- 目录是网页在售的 23 个模型，各带墨滴倍率（`0.03` = 0.03×）和实测上下文：booksgpt /
-  deepseek-v4-flash / deepseek-v4-pro 是 1,048,576；eco / ultra / qwen4-max / qwen3.8-* / qwen3.7-plus
-  是 983,616；其余按 262,144 兜底。**最大输出**是另一个数：booksgpt / deepseek-v4-flash /
-  deepseek-v4-pro 是 393,216，doubao-seed-2-1-turbo 是 262,144，多数 131,072，hy4 / hy4-flash 是 65,536。
+- 目录是网页在售的 23 个模型，各带墨滴倍率（`0.03` = 0.03×）和上下文：booksgpt /
+  deepseek-v4-flash / deepseek-v4-pro 与 Kimi K3 系列 / GLM-5.x 是 1,048,576；eco / ultra /
+  qwen4-max / qwen3.8-* / qwen3.7-plus 是 983,616；minimax-m3 是 1,000,000；hy4 / hy4-flash 是
+  960,000；doubao-seed-* 与 kimi-k2.7-code 是 262,144。**最大输出**是另一个数：booksgpt /
+  deepseek-v4-flash / deepseek-v4-pro 是 393,216，doubao-seed-2-1-turbo 是 262,144，多数 131,072，
+  hy4 / hy4-flash 是 65,536。
 - 选项 `show_all_models` 打开后列出网关全部 62 个 id；历史别名（`-l3`、`-unsafe`、旧版本号）没有公开倍率，
   上下文按 262,144 / 131,072 兜底。
 - `mobook-image` 在 `config.models` 与 `provider.models` 里都声明，带 `modalities.output:["image"]`；
@@ -312,9 +321,14 @@ magpie plugin on mobook
 - **墨滴用量**：已用 = **未过期批次的发放总和 − 账户当前余额**。**剩余墨滴直接取
   `/point/getUserPointAccount`**，不再读消耗流水逐批倒推；到期时间取自「获得」流水
   （每笔发放各自到期：今日积分约 1 天，礼包/充值更长，所以不是自然月）。获得流水超出读取上限
-  （3 万条）时卡片会注明数字为近似。
-- **充值/礼包**：把还有剩余的发放批次合并成一行，显示账户余额与最近到期时间；笔数按余额从新到旧回填估算。
-  没有可用批次时这一行仍会显示「暂无可用充值/礼包」。
+  （3 万条）时卡片会注明数字为近似。获得流水里有未过期、却没有批次号的行，或未过期发放总额
+  对不上余额时，这一行不出——不拿少算了发放的数字冒充。
+- **充值/礼包**：把还有剩余的发放批次合并成一行，显示本池剩余（各批次估算剩余之和，含每日签到赠送；
+  账户余额里的加油站今日积分部分不计入本池）与最近到期时间。估算按余额从晚到期到早到期回填：
+  平台先扣最先到期的批次（已用一个真实账号的全部消耗流水核对：2026-12-11 快照 7939 行、7636 个
+  事件，无一例外，回填出的各批次剩余之和等于余额）。
+  只有池子为空、流水读全、且池子那部分的发放总额（不含今日积分）为零或不少于余额时才显示
+  「暂无可用充值/礼包」；有未过期却没有批次号的获得行、或读取被截断时这一行不出，不拿 0 冒充。
 - **录音时长**：账号累计免费 60 分钟，之后 5 积分/分钟；数字来自墨滴流水里的「录音时长消耗」。
 - **活跃地图**：连续活跃天数与补登卡数量；成长计划没做完时这一行还会带 `任务 x/y`。
 
