@@ -96,9 +96,9 @@ magpie models
 也可以在 Magpie 的插件页面中打开“高级供应商”，直接用表单编辑，无需手写 JSON：
 
 - 左侧导航分为全局设置、模板、供应商三类，可新建、复制、重命名和删除；重命名模板或供应商时，会同步更新引用它们的 `templates` 和 `summary.provider`。
-- 每个字段会显示继承值或默认值，已设置的字段可点“重置”恢复继承。`baseURL` 支持多个备用地址；API key 以账号表单编辑，支持账号 ID、显示名称、签到凭据 `cred`、余额查询密钥 `balance_key`，账号池支持逐把密钥绑定凭据。签到凭据可选择令牌 / Cookie 或账号登录（用户名和口令），无需手写 JSON。密钥默认隐藏，可切换显示；兼容读取 `apiKey`，编辑后写入 `key`。继承的账号可复制为当前层配置再编辑，重置恢复继承。
+- 每个字段会显示继承值或默认值，已设置的字段可点“重置”恢复继承。`baseURL` 支持多个备用地址；API key 以账号表单编辑，支持账号 ID、显示名称、签到凭据 `cred`、余额查询密钥 `balance_key`，账号池支持逐把密钥绑定凭据。签到凭据可选择令牌 / Cookie 或账号登录（用户名和口令），无需手写 JSON。账号可以不填写 `cred` 以关闭该账号签到；OpenAI / Sub2API style 留空 `balance_key` 时使用账号 API key 查询余额。密钥默认隐藏，可切换显示；兼容读取 `apiKey`，编辑后写入 `key`。继承的账号可复制为当前层配置再编辑，重置恢复继承。
 - 卡片按依赖排序：基本、连接、余额查询、供应商签到、账号与密钥、模型、压缩策略；摘要、Responses 原生压缩、搜索与传输、诊断与存储默认折叠（有已填值或校验问题时自动展开），页顶的页内导航可跳转到各卡片。
-- 账号卡片中的 `cred` 与 `balance_key` 随所选签到预设和余额方式自动切换：令牌类预设（Xingchi、OmniAI、apikey.casa、AgentRouter GitHub、Zenshi）显示对应的 token / Cookie 输入；AgentRouter 账号登录预设直接显示用户名和口令；自定义签到可在令牌与账号登录间选择；未启用签到时不显示 `cred`。余额为 NewAPI style 时 `balance_key` 必填系统访问令牌并显示可选用户 ID；OpenAI / Sub2API style 的 `balance_key` 可选，留空使用账号 API key；不获取时仅在已有值时显示以便清除。
+- 账号卡片中的 `cred` 与 `balance_key` 随所选签到预设和余额方式自动切换：令牌类预设（Xingchi、OmniAI、apikey.casa、AgentRouter GitHub、Zenshi）显示对应的 token / Cookie 输入；AgentRouter 账号登录及 AnyRouter 预设显示用户名和口令；自定义签到可在令牌与账号登录间选择。AnyRouter 余额查询使用账号或密钥池顶层的 `cred`，无需启用签到，也不使用 `balance_key`。余额为 NewAPI style 时 `balance_key` 对已启用余额查询的账号必填系统访问令牌并显示可选用户 ID；OpenAI / Sub2API style 的 `balance_key` 可选，留空使用账号 API key；余额查询为“不获取”时仅在已有值时显示以便清除。
 - 模型支持三种方式：自动从上游获取、指定 ID 列表、手动声明别名和元数据。
 - 手动声明提供完整表单：别名、上游 ID、显示名称、可用密钥池、工具调用/推理/temperature/附件、上下文与输出上限、输入输出模态、四项价格、推理档位（variants）、模型请求头和 options。`options` 与各推理档位的内容支持嵌套对象、列表、文本、数值、布尔和空值，可增删、重命名和切换类型；“完整 JSON”仍作为高级入口保留。
 - 点击“补全”或“补全全部”，按 pi catalog 补全模型元数据；也可在底部输入 catalog 模型 ID 直接添加。页面沙箱不能联网，所以数据来自随包发布的离线快照 `page/catalog.js`，需要更新时运行 `npm run update:catalog`。匹配规则与插件运行时一致：先看 `供应商/模型 ID` 前缀，再优先同源 `baseURL` 和官方供应商。默认只补全空白字段，勾选“覆盖已有值”才会改写已有内容；推理档位已有的内容始终保留。
@@ -114,15 +114,15 @@ magpie models
 
 - `protocol`：接口类型，可选 `responses`、`chat`、`anthropic`。
 - `baseURL`：API 根地址，支持字符串或非空字符串数组；数组用于同供应商多地址 fallback。
-- `key`：API key 账号配置。接受单个字符串、单个 `{ "id": "account", "name": "Account", "key": "…", "cred": "…" }`，或数组；数组中的每项注册为独立 Magpie 账号。池项格式为 `{ "id": "keypool1", "name": "KeyPool 1", "keys": ["…", { "key": "…", "cred": "…" }] }`，池整体注册为一个账号，池内密钥按顺序 fallback，余额汇总池内密钥。`id` 是稳定 key/pool 标识，`name` 是账号显示名，`cred` 与对应 key 绑定。省略 `models` 时，各 key/pool 分别请求 `/models` 并只注册其可用模型。
+- `key`：API key 账号配置。接受单个字符串、单个 `{ "id": "account", "name": "Account", "key": "…", "cred": "…" }`，或数组。数组中的每项都在同一个 Magpie 供应商下注册为独立 auth 账号：首项使用供应商 ID，其余使用 `供应商ID#<key ID>`；Magpie 在这些账号之间路由和故障切换。池项格式为 `{ "id": "keypool1", "name": "KeyPool 1", "keys": ["…", { "key": "…", "cred": "…" }] }`，池整体注册为一个账号，池内密钥按顺序 fallback。AnyRouter 按池账号查询一次余额，其他方式汇总池内密钥余额。`id` 是稳定 key/pool 标识，`name` 是账号显示名，`cred` 与对应 key 绑定。省略 `models` 时，每个 key/pool 账号分别请求 `/models` 并只显示其可用模型。
 - `apiKey`：`key` 的兼容别名；同时填写时内容必须一致。推荐迁移为 `key`，不再支持独立 `keyPools` 或模型级 `keyPools`。
-- API key 的 `balance_key`：与 `cred` 同级的余额查询专用凭据，值为非空字符串。普通令牌直接填写；NewAPI 需要用户 ID 时，填写 JSON 字符串 `"{\"key\":\"系统访问令牌\",\"user_id\":12345}"`。JSON 内 `user_id` 可省略，填写时为正安全整数或对应的数字字符串。支持 `key` / `apiKey` 账号对象、池对象和池内逐密钥对象；池对象的 `balance_key` 优先于池内绑定。供应商、全局和模板的独立 `balance_key` 已移除，请迁入对应账号。OpenAI / Sub2API 未配置时沿用模型 key；NewAPI 缺失系统令牌时不查询，不回退模型 key。余额凭据不影响推理认证。
+- API key 的 `balance_key`：与 `cred` 同级的余额查询专用凭据；留空时 OpenAI / Sub2API 使用账号 API key，NewAPI 不查询。填写时值为非空字符串，普通令牌直接填写；NewAPI 需要用户 ID 时，填写 JSON 字符串 `"{\"key\":\"系统访问令牌\",\"user_id\":12345}"`。JSON 内 `user_id` 可省略，填写时为正安全整数或对应的数字字符串。支持 `key` / `apiKey` 账号对象、池对象和池内逐密钥对象；池对象的 `balance_key` 优先于池内绑定。供应商、全局和模板的独立 `balance_key` 已移除，请迁入对应账号。余额凭据不影响推理认证。
 - `http1Only`：设为 `true` 时强制该供应商的上游请求使用 HTTP/1.1，包括模型发现、推理、原生压缩和搜索；默认 `false`，沿用运行时的协议选择。跨供应商摘要遵循目标供应商自己的配置；此项不改变 `protocol` 指定的接口类型，也不影响公共模型目录请求。
 - `rejectUnauthorized`：设为 `false` 时跳过 HTTPS 证书校验；默认 `true` 验证证书。仅用于自签名证书的开发环境，生产环境应始终验证证书。
 - `icon`：可选的非空供应商图标 URL 或路径，用于 Magpie 界面显示。省略时从 `baseURL` 的站点根目录（不含 `/v1` 等 API 路径；数组取首个地址）获取 `/favicon.ico`，若不是图片则读取首页声明的图标（如 `/logo.svg`）。只缓存验证为图片的成功结果，失败可在重新加载时重试；公开图标探测不携带 API 密钥或自定义请求头。图标最终由 Magpie 客户端加载，客户端也须能访问该 URL。
 - `enableWebSocket`：设为 `true` 时向 Magpie 注册 WebSocket 传输支持；默认 `false`，仅支持 Responses 协议。实际传输协议由 Magpie 客户端和上游协商；启用此项不影响现有的 HTTP/SSE 传输。
-- `balance`：余额获取方式，`"openai"`（OpenAI style，默认）、`"sub2api"`（Sub2API style）、`"newapi"`（NewAPI style）或 `"none"`（不获取）；通过 Magpie 原生 `auth.usage` 在侧栏显示余额。兼容旧配置：`true` 等同 `"openai"`，`false` 等同 `"none"`。仅用于展示，不参与路由或推理决策，详见下方“余额显示”。
-- `checkin`：可选，省略或 `false` 禁用；注册 Magpie 原生 `auth.checkin`，支持内置预设、上传 JavaScript 模块和配置内代码；签到凭据填写在每个 API key 配置的 `cred` 字段，每个账户独立注册签到，详见下方“供应商签到：内置预设与自定义”。
+- `balance`：余额获取方式，`"openai"`（默认）、`"sub2api"`、`"newapi"`、`"anyrouter"` 或 `"none"`（不获取）；通过 Magpie 原生 `auth.usage` 在侧栏显示余额。兼容旧配置：`true` 等同 `"openai"`，`false` 等同 `"none"`。仅用于展示，不参与路由或推理决策，详见下方“余额显示”。
+- `checkin`：可选，省略或 `false` 禁用；注册 Magpie 原生 `auth.checkin`，支持内置预设、上传 JavaScript 模块和配置内代码。签到凭据填写在每个 API key 配置的 `cred` 字段；只要同一供应商有账号填写了 `cred` 就注册签到，未填写 `cred` 的账号调用时返回 `ineligible`，不发起请求。详见下方“供应商签到：内置预设与自定义”。
 - `enableAlphaSearch`：设为 `true` 时启用 Codex 原生的 `/alpha/search` 端点；默认 `false`，仅支持 Responses 协议。上游须实现原生接口。
 - `enableSearch`：设为 `true` 时启用联网搜索支持；默认 `false`，支持 Responses 和 Anthropic Messages 协议。对于 Responses，与 `enableAlphaSearch` 效果相同；对于 Anthropic，声明搜索能力，实际搜索通过工具调用实现。
 - `models`：模型列表和别名。省略时每个 key/pool 分别从上游获取。手动模型对象可设置 `keys: "alpha"` 或 `keys: ["alpha", "pool1"]`，只在指定 key/pool 账号显示；省略 `keys` 则所有账号可用。
@@ -135,22 +135,23 @@ magpie models
 - `compactionTargetRatio`：压缩后希望保留的消息数占 `maxMessages` 的比例，大于 `0` 且不超过 `1`，默认 `0.5`。安全边界或必须保留的内容可能使实际结果高于目标。
 - `maxRetainedRatio`：可选，大于 `0` 且不超过 `1`。安全切分无法将保留项数降到 `maxMessages` 的此比例时，允许强制压缩、摘要或打包到最后一项，包括当前输入和未完成的工具调用。强制摘要与打包附加继续执行的提示；打包保留加密项，可能压不到此比例。省略此项则不启用强制压缩。
 - `compactionNotice`：设为 `true` 时按实际使用的压缩方式及保留消息数显示提示；默认关闭。
-- `diagnostics`：设为 `true` 时记录请求结构和压缩诊断，默认关闭。日志写入该供应商的 `stateDir/diagnostics.jsonl`；默认 `stateDir` 为 `~/.local/state/magpie-autocompact/<供应商 ID>`，也可由 `XDG_STATE_HOME` 或 `stateDir` 指定。
+- `diagnostics`：设为 `true` 时记录请求结构和压缩诊断，默认关闭。日志写入该账号的 `stateDir/diagnostics.jsonl`；默认 `stateDir` 为 `~/.local/state/magpie-autocompact/<供应商 ID>`，也可由 `XDG_STATE_HOME` 或 `stateDir` 指定。同一供应商的后续账号使用 `stateDir/<key ID>/` 子目录，避免会话和诊断状态跨账号混用。
 - `diagnosticsRetentionHours`：诊断日志保留时长，默认 `24` 小时，可设为 `1`–`8760` 的整数。仅在启用 `diagnostics` 时生效。
 - `timeoutMs`：请求级静默超时，默认 `120000` 毫秒（2 分钟）。原生 trigger、`/responses/compact`、摘要和推理各自从发起请求时重新计时，同一阶段切换 URL 或密钥不重置计时。收到完整 SSE 事件或非流式正文数据后重新计时。`0` 关闭这一层超时。原生压缩和摘要还受各自的 `timeoutMs` 限制，阶段超时可继续下一种压缩方式，请求级超时或客户端取消则立即停止。
 
 ### 余额显示
 
-通过 Magpie 的原生 `auth.usage` 查询余额，每个 API key 账号单独显示为侧栏的“余额”窗口（`aside: true`）；池账号汇总池内余额查询凭据的结果。图形化配置“能力”中的“余额显示”可选择以下方式，也支持全局设置和模板继承：
+通过 Magpie 的原生 `auth.usage` 查询余额，每个账号在侧栏单独显示（`aside: true`）。图形化配置“能力”中的“余额显示”可选择以下方式，也支持全局设置和模板继承：
 
 | `balance` | UI 选项 | 行为 |
 | --- | --- | --- |
-| `"openai"` | OpenAI style | 默认方式，查询 OpenAI 兼容 billing 接口 |
-| `"sub2api"` | Sub2API style | 查询 API 根地址下的 `GET usage`（通常为 `/v1/usage`），读取 `remaining`，不做分币换算 |
+| `"openai"` | OpenAI style | 查询 OpenAI 兼容 billing 接口；未填写 `balance_key` 时使用账号 API key |
+| `"sub2api"` | Sub2API style | 查询 `GET usage`，读取 `remaining`，不做分币换算；未填写 `balance_key` 时使用账号 API key |
 | `"newapi"` | NewAPI style | 使用 `balance_key` 中的系统访问令牌，只读站点 `GET /api/user/self`，余额为 `data.quota / 500000`（美元） |
+| `"anyrouter"` | AnyRouter | 使用账号 `cred` 登录，从 `/api/user/self` 读取余额，按站点 `quota_per_unit` 换算。密钥池只查询一次账号余额 |
 | `"none"` | 不获取 | 不注册 `auth.usage`，不发送余额查询请求 |
 
-省略时仍使用 `"openai"`；兼容旧的 `true` / `false`，分别等同 `"openai"` / `"none"`。各查询方式不互相探测或回退，请按站点实际接口选择。
+省略 `balance` 时仍使用 `"openai"`；`"none"` 不注册 `auth.usage`。OpenAI / Sub2API style 未填写 `balance_key` 时使用对应账号 API key 查询；NewAPI style 只查询填写了 `balance_key` 的账号。AnyRouter 只查询配置了 `cred` 的账号；站点要求额外验证时，使用该账号的首把 API key 查询 `/v1/dashboard/billing`，只显示有限的密钥额度。兼容旧的 `true` / `false`，分别等同 `"openai"` / `"none"`。各查询方式不互相探测或回退，请按站点实际接口选择。
 
 **OpenAI style** 查询常见 One API / New API 类中转站的 `/v1/dashboard/billing/subscription` 与 `/v1/dashboard/billing/usage` 兼容接口，并兼容站点根路径 `/dashboard/billing/...`（其他 API 子路径相对于 `baseURL` 解析）。余额按 `hard_limit_usd - total_usage / 100` 计算；usage 查询覆盖自 1970-01-01 起的累计用量，不适用于仅提供月度限额或限制查询日期范围的接口。余额单位与范围由上游 billing 接口决定，窗口不标注币种。部分上游会将无限额度映射为固定大数，插件按接口报告值显示。
 
@@ -171,7 +172,7 @@ magpie models
 
 `apiKey` 兼容别名采用相同结构。多个系统令牌分别绑定到对应账号或池内密钥，不放在一个 `balance_key` 数组里。图形化配置在每个账号的 `balance_key` 中提供普通令牌 / NewAPI JSON 格式选择，编辑后仍保存为字符串。原先放在 `headers.New-Api-User` 的 ID 请移入该 JSON 字符串的 `user_id`；余额查询不沿用共享用户 ID 请求头。401 用户 ID 错误会提示检查该字段，不猜测 ID。只读站点 `GET /api/user/self`：去掉 `baseURL` 末尾的 `/v1`，保留部署路径前缀，例如 `https://site.example/proxy/v1` → `https://site.example/proxy/api/user/self`。余额固定按 `data.quota / 500000` 换算为美元，不探测其他换算比例，不执行登录、签到或消耗额度的回退请求。
 
-余额查询使用配置中的**首个 `baseURL`**，每个 key 账号单独查询；池账号分别查询规范化、去重后的余额查询凭据并求和，NewAPI 有多少显式系统访问令牌就查询多少，不为未配置令牌的模型 key 发起请求。不尝试备用地址，也不读取或修改推理的 fallback 队列。最多同时查询 4 个凭据，所有查询共享 8 秒超时。池内全部查询成功时显示完整余额，部分成功时标记部分余额；全部失败时不提供余额窗口。它只用于显示，不影响推理或路由，也不会向界面暴露密钥等凭据。
+余额查询使用配置中的**首个 `baseURL`**，不尝试备用地址，不影响推理或路由。所有查询共享 8 秒超时。AnyRouter 按账号查询。其他方式对池内余额查询凭据去重后求和，最多同时查询 4 个凭据。NewAPI 只查询显式配置的系统访问令牌。池内部分查询成功时标记部分余额，全部失败时不显示余额窗口。
 
 池内余额按**不同余额查询凭据**计算，按规范化后的令牌与用户 ID 组合去重；多个凭据可能指向同一钱包，余额会重复累加。请确保池内额度可以相加且使用相同单位。
 
@@ -179,7 +180,7 @@ magpie models
 
 可在供应商、全局或模板中配置 `checkin`。配置后注册 Magpie 原生 `auth.checkin`，由宿主提供签到入口与调度；可运行 `magpie accounts checkin` 手动签到，自动签到须在 Magpie 设置中启用。本插件不额外创建定时任务，不在加载配置、模型发现或推理时执行签到。供应商设置 `"checkin": false` 可以关闭继承的签到能力。
 
-配置页可选择「预设」或「自定义」。签到凭据从各 API key 条目的 `cred` 字段读取，并随该 key 账号分别注册 Magpie 原生 `auth.checkin`。Xingchi、OmniAI 和 apikey.casa 预设将对应账号的 `cred` 作为网页 refresh token，首次签到时自动换取 access token；AgentRouter 支持 GitHub OAuth Cookie 和账号登录两种凭据，均由登录响应的 `checked_in` 标记确认签到；Zenshi 预设使用 `cred` 中的 `zenshi_session` 网页 Cookie，先校验已连接账户及签到状态，最多提交一次并回读确认；随后开启最多 20 次免费点数宝箱机会，不购买额外机会。纯 API Key 不支持 Zenshi 签到。自定义代码通过 `ctx.credential` 读取当前账号的 `cred`。升级时旧版 `checkin.credential` 会自动迁移到所有尚未配置 `cred` 的 API key 账号；旧版 `checkin.credentials` 单项会迁移到所有账号，多项须与账号数一致并按顺序对应。已配置的 key 对象 `cred` 优先保留。多项数量不匹配时停止启动并提示迁移错误。配置页检测到旧字段时会显示「迁移签到并保存」按钮，按账号绑定凭据、删除旧字段并立即保存；运行时自动迁移仍不改写原始 options。
+配置页可选择「预设」或「自定义」。供应商共用一个 `auth.checkin`，签到时读取当前账号的 `cred`。Xingchi、OmniAI 和 apikey.casa 预设将对应账号的 `cred` 作为网页 refresh token，首次签到时自动换取 access token；AgentRouter 支持 GitHub OAuth Cookie 和账号登录两种凭据，均由登录响应的 `checked_in` 标记确认签到；Zenshi 预设使用 `cred` 中的 `zenshi_session` 网页 Cookie，先校验已连接账户及签到状态，最多提交一次并回读确认；随后开启最多 20 次免费点数宝箱机会，不购买额外机会。纯 API Key 不支持 Zenshi 签到。自定义代码通过 `ctx.credential` 读取当前账号的 `cred`。升级时旧版 `checkin.credential` 会自动迁移到所有尚未配置 `cred` 的 API key 账号；旧版 `checkin.credentials` 单项会迁移到所有账号，多项须与账号数一致并按顺序对应。已配置的 key 对象 `cred` 优先保留。多项数量不匹配时停止启动并提示迁移错误。配置页检测到旧字段时会显示「迁移签到并保存」按钮，按账号绑定凭据、删除旧字段并立即保存；运行时自动迁移仍不改写原始 options。
 
 #### 内置预设：星驰（Xingchi）
 
@@ -232,6 +233,12 @@ AgentRouter 在登录时发放每日奖励，没有独立的签到接口。预�
 - 登录前读取 `/api/status`；若站点启用了 Turnstile，则不尝试绕过验证码，返回 ineligible。否则向同源 `/api/user/login?turnstile=` POST 用户名和口令字段，根据响应 `checked_in` 判断已发放或未新增奖励。
 - 账号凭据只发往配置的 HTTPS AgentRouter 站点，不跟随重定向、不保存登录返回的访问令牌、不输出服务端错误正文。秘密仍以明文写入配置；请按秘密管理并限制文件权限。
 - 站点登录成功会创建/更新网页登录会话。若凭据无效、账号被禁用或站点要求验证码，签到失败；不会回退到 GitHub OAuth。
+
+#### 内置预设：AnyRouter
+
+首个 `baseURL` 填 `https://anyrouter.top/v1`。省略 `models` 时使用 API key 请求 `/v1/models`。余额和签到可分别启用，共用账号或密钥池顶层的 `cred`，在配置页填写用户名和登录口令。完整示例见 `examples/options.jsonc` 的 `anyrouter` 条目。
+
+余额和签到请求都会先读取 AnyRouter 首页，并在状态、登录、余额、签到和退出登录请求中使用本次生成的 `acw_sc__v2` 签名 Cookie。`checkin.preset` 选 `anyrouter` 时，由 Magpie 调度每日签到。插件通过 HTTPS 登录，先查询 `/api/user/checkin`，仅在明确未签到时提交一次。奖励按 `quota_awarded / quota_per_unit` 计算。面板要求额外验证时，签到状态为 `captcha`。登录口令以明文保存在配置中，访问令牌仅用于本次操作。
 
 #### 内置预设：apikey.casa
 
@@ -334,22 +341,22 @@ export default async function checkin(ctx) {
 
 ### 同供应商多地址与密钥 fallback
 
-原有单字符串配置保持兼容，也可在同一 provider 中配置数组：
+原有单字符串配置保持兼容。`key` 数组表示同一个 Magpie 供应商下的多个账号，账号之间的故障切换由 Magpie 完成；需要在同一次请求内按顺序轮换多个密钥时，使用一个池账号：
 
 ```json
 {
   "baseURL": ["https://primary.example/v1", "https://backup.example/v1"],
-  "apiKey": ["replace-with-key-1", "replace-with-key-2"],
+  "key": { "id": "pool", "keys": ["replace-with-key-1", "replace-with-key-2"] },
   "models": ["your-model-id"]
 }
 ```
 
-- 初始顺序为 `primary + key-1` → `backup + key-1` → `primary + key-2` → `backup + key-2`。始终先耗尽当前 key 下的 URL，再切换 key。
+- 池账号的初始顺序为 `primary + key-1` → `backup + key-1` → `primary + key-2` → `backup + key-2`。始终先耗尽当前 key 下的 URL，再切换 key。
 - 每次 URL 失败，将该 URL 移到队尾；当前 key 下所有 URL 都失败，才将 key 移到队尾。成功时不轮换。例如首次在 `backup + key-2` 成功，下一次直接从这一组合开始，而不是重试原来的第一项。
-- 队列按供应商隔离，模型发现、正常推理、原生压缩、摘要及原生 alpha 搜索共享该供应商的队列。跨供应商摘要使用目标供应商的队列；客户端通过本插件 HTTP fetch 转发的请求才适用，不额外实现 WebSocket 连接重试。
+- 队列按账号隔离，模型发现、正常推理、原生压缩、摘要及原生 alpha 搜索共享该账号的队列。跨供应商摘要使用目标供应商首个账号的队列；客户端通过本插件 HTTP fetch 转发的请求才适用，不额外实现 WebSocket 连接重试。
 - 网络异常或非 2xx HTTP 响应触发 fallback；单个 HTTP 请求最多尝试去重后的 URL 数 × key 数，每个组合最多一次。全部失败时透传最后的 HTTP 错误；最后一次为网络异常时，返回现有的安全传输错误。客户端取消或请求级静默超时终止整个请求，不继续切换。
 - 收到 2xx 响应后不检查正文来决定 fallback，不因 JSON 错误字段、SSE 错误事件、流中断或不完整响应而重发请求，避免重复输出。
-- 全局 fallback 队列只保存在内存中，插件重载后按配置顺序重新开始；已建立的会话密钥绑定另行持久化，见下节。Magpie 的模型地址及账号密钥仍使用配置第一项，不随 fallback 改写。会话和压缩缓存以整个地址/密钥池的摘要隔离，调整池配置会使用新的状态命名空间；密钥原文不写入会话状态或诊断日志。
+- 全局 fallback 队列只保存在内存中，插件重载后按配置顺序重新开始；已建立的会话密钥绑定另行持久化，见下节。池账号在主机的登录密钥仍使用池内第一把，不随 fallback 改写。会话和压缩缓存以整个地址/密钥池的摘要隔离，调整池配置会使用新的状态命名空间；密钥原文不写入会话状态或诊断日志。
 
 数组中的地址和密钥应属于可互换的同一服务，能够访问相同模型、服务端响应/会话及加密上下文；不要将不同租户拼成一个池。网络断开或 5xx 时上游可能已执行请求，fallback 可能导致重复执行或计费；对会产生副作用的会话管理接口尤其谨慎。
 
@@ -388,7 +395,7 @@ export default async function checkin(ctx) {
 - `summary`：未指定 `summary.provider` 或引用自身时，加密历史（包括已有压缩前缀）以原生输入发送给同一供应商，不把密文塞进 JSON 文本。摘要模型仍须支持这些输入；其他供应商不能解读绑定在原供应商上的加密内容。跨供应商摘要命中加密缓存时，可使用客户端重放的原始明文历史。
 - `pack`：只合并历史中相邻的明文内容；加密、签名及其他不透明项原样保留，位置不变，不跨越它们合并。跨越不透明项的工具调用批次也保持原样。支持的媒体仍作为原生内容块传递；打包可能减少不了 token 或降不到消息数上限，此时返回压缩失败。
 
-两者均支持复用已压缩的历史前缀；同供应商摘要和打包无需为了加密前缀重新处理原始历史。前缀缓存持久化于 `stateDir`，并按供应商、凭据、模型及相关配置隔离。
+两者均支持复用已压缩的历史前缀；同供应商摘要和打包无需为了加密前缀重新处理原始历史。前缀缓存持久化于各账号的 `stateDir`，并按供应商、凭据、模型及相关配置隔离。
 
 诊断日志按 JSON Lines 记录请求 ID、会话标识的哈希、输入项类型、角色、文本长度和是否为空、缓存命中的前缀长度、压缩前后项数及推理结果状态。`elapsedMs` 表示请求开始后的累计耗时，`compaction_attempt_failed` 另记失败方法、该次耗时 `durationMs` 和失败类别 `reason`，用于区分阶段超时、请求超时、取消和网络异常。日志不记录消息正文、工具参数、媒体内容、请求头或密钥。每个输入列表最多记录前 2000 项，其余数量写在 `omitted`。启用后，首次写入及后续写入时会清理超过保留时长的记录；同一日志写入器的两次清理至少间隔 5 分钟。没有新日志时不执行清理。关闭 `diagnostics` 会停止写入和清理，已有日志可按需手动删除。
 
