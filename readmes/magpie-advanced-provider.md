@@ -115,16 +115,21 @@ Get-Content -Raw -Encoding utf8 examples/options.jsonc |
 | `key` | 密钥、多账号或密钥池 |
 | `headers` | 固定上游请求头，全局 < 模板 < 供应商按名称覆盖；签到请求同样沿用 |
 | `models` | 模型列表与别名；省略时从上游获取 |
-| `maxMessages` | 超过该消息数时压缩，`0` 关闭 |
-| `maxRequests` | 每个上游 session ID 可用的模型调用次数，`0` 关闭轮换 |
+| `maxMessages` | 消息数上限，`0` 或省略时关闭 |
+| `compactionMode` | 消息超限后使用 Responses 原生压缩（`responses`）、模型压缩（`model`）或本地打包（`pack`）。省略时按顺序尝试，`off` 关闭消息超限压缩 |
+| `maxRequests` | 每个上游会话 ID 的调用次数上限，`0` 或省略时关闭轮换 |
+| `sessionRotationFormat` | 调用次数用完后，仅轮换会话 ID（`off`，默认）、重建短对话（`dialogue`）或总结后开启新会话（`newSession`） |
+| `compactionTargetRatio` | 压缩目标比例，默认 `0.5` |
+| `maxRetainedRatio` | 强制压缩阈值，保留比例超过此值时触发强制压缩。省略时关闭 |
+| `compactionNotice` | 向客户端显示压缩方式和保留的消息条数，默认关闭 |
+| `sessionRotationNotice` | 轮换时向客户端显示「会话 ID 已轮换。」，默认关闭 |
 | `postCompactionInput` | 设为 `true` 发送「继续」，或填写自定义文本。默认关闭 |
 | `postCompactionEvents` | 追加时机，可选压缩后 `compaction`、轮换后 `sessionRotation` 或两者，默认仅压缩后 |
 | `contextWindowPrompt` | 节约上下文提示词，`{n}` 替换为 `maxMessages` |
-| `compactionTargetRatio` | 压缩后保留比例，默认 `0.5` |
 | `balance` | 余额查询方式，见[余额](#余额) |
 | `checkin` | 签到配置，见[签到文档](docs/checkin.md) |
 | `checkinCron` | 服务自动签到时间，默认每天 00:05 |
-| `enablePack` | 打包阶段，默认 `true` |
+| `enablePack` | 省略 `compactionMode` 时启用最后的打包阶段，默认 `true` |
 
 `global` 设公共项，`templates` 定义模板，`provider` 按 `templates` 引用。完整选项见[配置示例](examples/options.jsonc)与[开发文档](docs/development.md)。
 
@@ -193,7 +198,31 @@ NewAPI / AnyRouter 必须填写 `balance_key`。填用户 ID 时写成 JSON：
 
 ## 压缩
 
-消息数超过 `maxMessages` 时，Responses 依次尝试原生压缩、摘要和打包。Chat 与 Anthropic 从摘要开始。上游 session ID 按 `maxRequests` 独立轮换，同供应商的压缩、摘要也消耗调用次数。
+在配置页的「压缩策略」中分别设置两种上限。客户端保留原始对话和会话 ID。
+
+- **消息超限后**，可选 Responses 原生压缩、使用模型压缩或本地打包。原生压缩需要上游支持，结果为加密上下文。本地打包保留原文、加密项和系统指令，减少消息条数，可能增加 token 数。省略策略时按上述顺序尝试，Chat 和 Anthropic 从模型压缩开始。
+- **调用次数超限后**，默认只轮换上游会话 ID，保留全部有效历史。「压缩并重建短对话」把早期历史整理为一轮用户和助手对话。「总结后开启新会话」用多行摘要记录任务、进度、工具结果和未完成事项，再由新的上游会话继续。两种方式都优先保留近期原文、当前指令和相关工具结果。
+- **同时超限**时，优先使用选定的会话重建方式。选择「仅轮换会话 ID」时，按消息超限策略压缩。匹配已压缩的历史时，插件复用压缩结果并接上新增消息。
+
+压缩目标比例和强制压缩阈值均大于 0 且不超过 1。下面的配置在消息超过 80 条时，目标是保留 40 条。若预计保留超过 64 条，插件会强制压缩历史，保留当前用户指令。仅调用次数超限时，两项设置按当前有效历史条数计算。完整工具调用和必须保留的指令可能使结果高于目标。
+
+```json
+{
+  "compactionMode": "model",
+  "summary": { "useCurrentModel": true },
+  "maxMessages": 80,
+  "compactionTargetRatio": 0.5,
+  "maxRetainedRatio": 0.8,
+  "maxRequests": 40,
+  "sessionRotationFormat": "dialogue",
+  "compactionNotice": true,
+  "sessionRotationNotice": true
+}
+```
+
+两种会话重建方式和「使用模型压缩」共用「压缩模型」设置，可使用本次请求的模型，也可指定其他供应商和模型。只有同供应商的压缩调用会计入 `maxRequests`。
+
+使用模型压缩 Responses 历史时，如果中途插入的系统或开发者指令阻碍了整段摘要，插件会保留指令，在完整的工具调用批次之间分段。每段单独受 `summary.maxInputChars` 限制，同一供应商的每次摘要调用都计入 `maxRequests`。
 
 在配置页的「压缩策略」中，将「追加用户输入」设为「内置提示词」或「自定义」，再选择「追加时机」。以下配置在压缩或轮换后发送一条内容为「继续」的用户消息。
 
@@ -210,7 +239,8 @@ NewAPI / AnyRouter 必须填写 `balance_key`。填用户 ID 时写成 JSON：
 - 用户新指令触发压缩时，插件保留原指令，跳过自动追加。强制压缩、压缩时同时轮换 session ID 也遵守此规则。
 - 工具结果全部返回后触发压缩，或单独轮换 session ID 时，按所选时机追加。同一次请求最多追加一次。
 - 消息窗口已满时，插件会把追加内容合并到末条用户消息。末条消息无法合并，或仍有工具结果待返回时，跳过本次追加。
-- 压缩通知仅向客户端显示。转发历史前会清理通知和空文本消息，保留空的工具结果。
+- 轮换和压缩提示仅向客户端显示。转发历史前会清理提示和空文本消息，保留空的工具结果。
+- 开启「节约上下文提示词」且消息数限制生效时，插件将提示词加入正常推理的系统提示，并把 `{n}` 替换为消息数上限。
 - 压缩期间流式请求会发送保活。
 - 压缩详情见[开发文档](docs/development.md)。
 
